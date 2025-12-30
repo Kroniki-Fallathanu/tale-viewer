@@ -246,4 +246,5 @@ Dla lokalnych buildów:
 ## Autorzy
 
 Projekt jest finansowany przez: Pracownię Aspiro sp. z o.o.
+
 Konktak: marcin.karwowski@pracownia-aspiro.pl

@@ -1,0 +1,104 @@
+name: Build Windows Installer
+
+on:
+  push:
+    branches:
+      - main
+      - release/**
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - release/**
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Add MSVC target
+        run: rustup target add x86_64-pc-windows-msvc
+
+      - name: Setup MSVC
+        uses: microsoft/setup-msbuild@v1.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Import code signing certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          # Sprawdź czy certyfikat jest dostępny
+          if (-not $env:WINDOWS_CERTIFICATE_PFX -or $env:WINDOWS_CERTIFICATE_PFX -eq '') {
+            Write-Host "⚠️ Certyfikat nie jest dostępny, pomijam import"
+            exit 0
+          }
+          
+          # Konwertuj base64 na plik PFX
+          $pfxBytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_PFX)
+          $pfxPath = "$env:RUNNER_TEMP\certificate.pfx"
+          [System.IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+          
+          # Importuj certyfikat do Windows Certificate Store
+          $password = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
+          $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\LocalMachine\My -Password $password
+          
+          if ($cert) {
+            $thumbprint = $cert.Thumbprint
+            Write-Host "✅ Certyfikat zaimportowany. Thumbprint: $thumbprint"
+            echo "WINDOWS_CERTIFICATE_THUMBPRINT=$thumbprint" >> $env:GITHUB_ENV
+          } else {
+            Write-Error "❌ Nie udało się zaimportować certyfikatu"
+            exit 1
+          }
+          
+          # Usuń plik PFX z dysku (bezpieczeństwo)
+          Remove-Item $pfxPath -Force
+
+      - name: Set timestamp URL
+        shell: pwsh
+        env:
+          WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          $timestampUrl = if ($env:WINDOWS_TIMESTAMP_URL) { $env:WINDOWS_TIMESTAMP_URL } else { "http://timestamp.digicert.com" }
+          echo "WINDOWS_TIMESTAMP_URL=$timestampUrl" >> $env:GITHUB_ENV
+
+      - name: Build application
+        env:
+          WINDOWS_CERTIFICATE_THUMBPRINT: ${{ env.WINDOWS_CERTIFICATE_THUMBPRINT }}
+          WINDOWS_TIMESTAMP_URL: ${{ env.WINDOWS_TIMESTAMP_URL }}
+        run: npm run tauri:build:windows:installer
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tale-viewer-windows-installer
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          retention-days: 30
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tale-viewer-windows-exe
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/tale-viewer.exe
+          retention-days: 30
+

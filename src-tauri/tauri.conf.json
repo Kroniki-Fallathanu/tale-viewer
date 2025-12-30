@@ -1,0 +1,52 @@
+{
+    "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+    "productName": "TaleViewer",
+    "version": "1.0.4",
+    "identifier": "pl.hexah.tale-viewer",
+    "build": {
+        "beforeDevCommand": "",
+        "beforeBuildCommand": "npm run build",
+        "frontendDist": "../out",
+        "devUrl": "http://localhost:3001"
+    },
+    "app": {
+        "windows": [
+            {
+                "title": "Przeglądarka Opowieści - HeXaH",
+                "width": 1200,
+                "height": 800,
+                "minWidth": 800,
+                "minHeight": 600,
+                "resizable": true,
+                "fullscreen": false
+            }
+        ],
+        "security": {
+            "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https:;"
+        }
+    },
+    "bundle": {
+        "active": true,
+        "targets": "all",
+        "icon": [
+            "icons/32x32.png",
+            "icons/128x128.png",
+            "icons/128x128@2x.png",
+            "icons/icon.icns",
+            "icons/icon.ico"
+        ],
+        "resources": [],
+        "copyright": "",
+        "category": "Utility",
+        "shortDescription": "Przeglądarka eksportowanych opowieści",
+        "longDescription": "Aplikacja do przeglądania eksportowanych opowieści z Kronik Fallathanu. Umożliwia lokalne przeglądanie opowieści, filtrowanie po tagach i MG, oraz przeglądanie historii postaci.",
+        "windows": {
+            "certificateThumbprint": null,
+            "digestAlgorithm": "sha256",
+            "timestampUrl": "",
+            "webviewInstallMode": {
+                "type": "embedBootstrapper"
+            }
+        }
+    }
+}

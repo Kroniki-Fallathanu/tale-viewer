@@ -12,10 +12,17 @@ on:
       - main
       - release/**
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      version:
+        description: "Wersja aplikacji"
+        value: ${{ jobs.build-linux.outputs.version }}
 
 jobs:
   build-linux:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     
     steps:
       - name: Checkout code
@@ -60,6 +67,22 @@ jobs:
 
       - name: Build application
         run: npm run tauri:build
+
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "📦 Wersja: $VERSION"
+          # Zapisz wersję do pliku dla release workflow
+          echo "$VERSION" > version.txt
+
+      - name: Upload version artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-linux
+          path: version.txt
+          retention-days: 30
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

@@ -1,5 +1,6 @@
 name: Build macOS
 
+# Wyłączone - usuń warunek if: false poniżej, aby włączyć z powrotem
 on:
   push:
     branches:
@@ -16,6 +17,7 @@ on:
 jobs:
   build-macos:
     runs-on: macos-latest
+    if: false  # Wyłączone - usuń ten warunek, aby włączyć build macOS
     
     steps:
       - name: Checkout code

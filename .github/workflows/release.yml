@@ -1,0 +1,130 @@
+name: Create Release
+
+on:
+  workflow_run:
+    workflows: ["Build Windows Installer"]
+    types:
+      - completed
+    branches:
+      - main
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    permissions:
+      contents: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Get workflow run IDs
+        id: workflow-runs
+        run: |
+          WINDOWS_RUN_ID=${{ github.event.workflow_run.id }}
+          
+          # Znajdź Linux workflow run dla tego samego commit SHA
+          LINUX_RUN=$(gh run list --workflow="Build Linux" --branch="${{ github.event.workflow_run.head_branch }}" --commit="${{ github.event.workflow_run.head_sha }}" --json databaseId,conclusion --jq '.[0]' --limit 1)
+          
+          if [ -z "$LINUX_RUN" ] || [ "$LINUX_RUN" == "null" ]; then
+            echo "❌ Nie znaleziono Linux workflow run"
+            exit 1
+          fi
+          
+          LINUX_RUN_ID=$(echo "$LINUX_RUN" | jq -r '.databaseId')
+          LINUX_CONCLUSION=$(echo "$LINUX_RUN" | jq -r '.conclusion')
+          
+          if [ "$LINUX_CONCLUSION" != "success" ]; then
+            echo "❌ Linux workflow run zakończył się z statusem: $LINUX_CONCLUSION"
+            exit 1
+          fi
+          
+          echo "windows_run_id=$WINDOWS_RUN_ID" >> $GITHUB_OUTPUT
+          echo "linux_run_id=$LINUX_RUN_ID" >> $GITHUB_OUTPUT
+          echo "Windows run ID: $WINDOWS_RUN_ID"
+          echo "Linux run ID: $LINUX_RUN_ID"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download version artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: version-windows
+          path: ./versions
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.workflow-runs.outputs.windows_run_id }}
+
+      - name: Get version
+        id: version
+        run: |
+          VERSION=$(cat ./versions/version.txt | tr -d '\n\r ')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "📦 Wersja: $VERSION"
+
+      - name: Check if release already exists
+        id: check-release
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" 2>/dev/null; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "⚠️ Release v${{ steps.version.outputs.version }} już istnieje"
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "✅ Release v${{ steps.version.outputs.version }} nie istnieje, można utworzyć"
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tale-viewer-linux
+          path: ./artifacts/linux
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.workflow-runs.outputs.linux_run_id }}
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tale-viewer-windows-installer
+          path: ./artifacts/windows/installer
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.workflow-runs.outputs.windows_run_id }}
+
+      - name: Download Windows executable
+        uses: actions/download-artifact@v4
+        with:
+          name: tale-viewer-windows-exe
+          path: ./artifacts/windows/exe
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ steps.workflow-runs.outputs.windows_run_id }}
+
+      - name: Create Release
+        if: steps.check-release.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Release v${{ steps.version.outputs.version }}
+          body: |
+            ## Release v${{ steps.version.outputs.version }}
+
+            Automatyczny release utworzony po merge do głównej gałęzi.
+
+            ### Pobieranie
+
+            - **Windows**: Zainstaluj aplikację używając pliku `.exe` z sekcji installer
+            - **Linux**: Wybierz odpowiedni format dla swojej dystrybucji (`.deb`, `.rpm` lub `.AppImage`)
+
+            ### Zmiany
+
+            Zobacz [commits](https://github.com/${{ github.repository }}/compare/${{ github.event.workflow_run.head_commit.id }}^...${{ github.event.workflow_run.head_commit.id }}) w tym release.
+          files: |
+            artifacts/linux/**/*
+            artifacts/windows/**/*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

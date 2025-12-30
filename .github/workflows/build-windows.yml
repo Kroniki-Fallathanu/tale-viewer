@@ -12,10 +12,17 @@ on:
       - main
       - release/**
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      version:
+        description: "Wersja aplikacji"
+        value: ${{ jobs.build-windows.outputs.version }}
 
 jobs:
   build-windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     
     steps:
       - name: Checkout code
@@ -87,6 +94,24 @@ jobs:
           WINDOWS_CERTIFICATE_THUMBPRINT: ${{ env.WINDOWS_CERTIFICATE_THUMBPRINT }}
           WINDOWS_TIMESTAMP_URL: ${{ env.WINDOWS_TIMESTAMP_URL }}
         run: npm run tauri:build:windows:installer
+
+      - name: Get version
+        id: version
+        shell: pwsh
+        run: |
+          $packageJson = Get-Content package.json | ConvertFrom-Json
+          $version = $packageJson.version
+          Write-Host "📦 Wersja: $version"
+          Write-Host "version=$version" >> $env:GITHUB_OUTPUT
+          # Zapisz wersję do pliku dla release workflow
+          $version | Out-File -FilePath version.txt -Encoding utf8 -NoNewline
+
+      - name: Upload version artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-windows
+          path: version.txt
+          retention-days: 30
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

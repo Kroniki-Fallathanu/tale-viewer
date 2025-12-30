@@ -242,3 +242,8 @@ Dla lokalnych buildów:
 - **Lepsza organizacja** - oddzielne pliki dla każdego komponentu
 - **Łatwiejsze testowanie** - komponenty można testować osobno
 - **Tailwind CSS** - nowoczesne style utility-first
+
+## Autorzy
+
+Projekt jest finansowany przez: Pracownię Aspiro sp. z o.o.
+Konktak: marcin.karwowski@pracownia-aspiro.pl

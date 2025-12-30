@@ -2,6 +2,7 @@
   "name": "tale-viewer",
   "version": "1.0.4",
   "private": true,
+  "license": "MIT",
   "description": "Przeglądarka Opowieści - HeXaH",
   "scripts": {
     "dev": "next dev",
